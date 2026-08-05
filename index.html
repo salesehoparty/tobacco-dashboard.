@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Учёт табака — склад</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0B0A12;
+    --bg-shade:#171224;
+    --surface:#1E1733;
+    --surface-2:#251C3D;
+    --ink:#F7F5FC;
+    --ink-muted:#B7AED1;
+    --ink-faint:#7A6F98;
+    --line:#3A2C5C;
+    --amber:#9B5DE5;
+    --amber-deep:#7C3AED;
+    --warn:#FBBF24;
+    --warn-bg:rgba(251,191,36,0.16);
+    --olive:#34D399;
+    --olive-bg:rgba(52,211,153,0.16);
+    --brick:#F87171;
+    --brick-bg:rgba(248,113,113,0.16);
+    --gold-light:#C4B5FD;
+    --shadow: 0 0 0 1px rgba(155,93,229,0.06), 0 10px 26px -12px rgba(0,0,0,0.75);
+    --radius: 3px;
+    --font-display:'Fjalla One', sans-serif;
+    --font-body:'IBM Plex Sans', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 560px at 12% -8%, rgba(155,93,229,0.16), transparent 60%),
+      radial-gradient(900px 500px at 100% 100%, rgba(124,58,237,0.10), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    font-size:14px;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+  button{font-family:inherit;}
+  a{color:var(--amber-deep);}
+  :focus-visible{outline:2px solid var(--amber-deep); outline-offset:2px;}
+
+  .app{display:flex; min-height:100vh;}
+  .sidebar{ width:220px; flex:none; background:var(--surface-2); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:22px 0 14px; }
+  .brand{ padding:0 20px 18px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  .brand-mark{ font-family:var(--font-display); font-size:15px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink); }
+  .brand-mark span{color:var(--amber-deep);}
+  .brand-sub{ font-family:var(--font-mono); font-size:10.5px; color:var(--ink-faint); letter-spacing:0.04em; margin-top:4px; text-transform:uppercase; }
+  nav.tabs{display:flex; flex-direction:column; gap:2px; padding:8px 10px;}
+  nav.tabs button{ all:unset; cursor:pointer; display:flex; align-items:center; gap:10px; justify-content:space-between; padding:10px 12px; border-radius:var(--radius); font-size:13px; color:var(--ink-muted); font-weight:500; border:1px solid transparent; }
+  nav.tabs button:hover{background:rgba(155,93,229,0.12); color:var(--ink);}
+  nav.tabs button.active{ background:var(--surface); color:var(--ink); border-color:var(--line); box-shadow:var(--shadow); font-weight:600; }
+  nav.tabs button .tag{ font-family:var(--font-mono); font-size:10px; color:var(--ink-faint); background:var(--bg-shade); border-radius:2px; padding:1px 5px; }
+  .sidebar-foot{ margin-top:auto; padding:14px 20px 0; border-top:1px solid var(--line); font-family:var(--font-mono); font-size:10.5px; color:var(--ink-faint); }
+
+  .content{flex:1; min-width:0; padding:26px 34px 60px;}
+  .topbar{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:22px; flex-wrap:wrap; gap:10px;}
+  .topbar h1{ font-family:var(--font-display); font-weight:400; font-size:26px; letter-spacing:0.01em; margin:0; }
+  .topbar .desc{font-size:12.5px; color:var(--ink-muted); margin-top:4px;}
+  .topbar-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+
+  .btn{ font-family:var(--font-body); font-weight:600; font-size:12.5px; padding:9px 14px; border-radius:var(--radius); cursor:pointer; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+  .btn:hover{border-color:var(--amber-deep);}
+  .btn.primary{background:var(--amber-deep); border-color:var(--amber-deep); color:var(--ink);}
+  .btn.primary:hover{background:var(--amber);}
+  .btn.danger{color:var(--brick); border-color:var(--brick-bg);}
+  .btn.danger:hover{background:var(--brick-bg);}
+  .btn.ghost{background:transparent; border-color:transparent; color:var(--ink-muted); padding:9px 10px;}
+  .btn.ghost:hover{color:var(--ink); background:rgba(255,255,255,0.05);}
+  .btn.small{padding:5px 9px; font-size:11.5px;}
+
+  select.scope-select{ font-family:var(--font-mono); font-size:12px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg-shade); color:var(--ink); }
+  .scope-field{display:flex; align-items:center; gap:8px;}
+  .scope-field label{font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em; color:var(--ink-faint); white-space:nowrap;}
+
+  section.view{display:none;}
+  section.view.active{display:block;}
+
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px;}
+  .kpi{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); }
+  .kpi .label{font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-faint);}
+  .kpi .value{font-family:var(--font-display); font-size:28px; margin-top:6px;}
+  .kpi.warn .value{color:var(--brick);}
+  .kpi.ok .value{color:var(--olive);}
+
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:20px; }
+  .card-head{ display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; gap:8px; }
+  .card-head h2{font-family:var(--font-display); font-weight:400; font-size:16px; margin:0; letter-spacing:0.01em;}
+  .card-body{padding:16px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{ text-align:left; font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-faint); font-weight:500; padding:0 10px 8px; border-bottom:1px solid var(--line); }
+  tbody td{padding:10px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:rgba(155,93,229,0.08);}
+  td.num, th.num{font-family:var(--font-mono); text-align:right;}
+
+  .item-name{font-weight:600;}
+  .item-brand{font-size:11.5px; color:var(--ink-muted);}
+  .item-date{font-size:10.5px; color:var(--ink-faint); font-family:var(--font-mono);}
+
+  .badge{ display:inline-block; font-family:var(--font-mono); font-size:10.5px; font-weight:600; padding:3px 8px; border-radius:2px; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; }
+  .badge.ok{background:var(--olive-bg); color:var(--olive);}
+  .badge.soon{background:var(--warn-bg); color:var(--warn);}
+  .badge.critical{background:var(--brick-bg); color:var(--brick);}
+  .badge.unknown{background:var(--bg-shade); color:var(--ink-faint);}
+  .badge.branch{background:var(--bg-shade); color:var(--ink-muted); font-weight:500;}
+  .badge.writeoff{background:var(--brick-bg); color:var(--brick);}
+  .badge.transfer{background:rgba(155,93,229,0.16); color:var(--amber);}
+
+  .gauge{display:flex; align-items:center; gap:8px;}
+  .gauge svg{display:block; flex:none;}
+  .gauge-fill{transition:height 0.4s ease;}
+  .gauge-pct{font-family:var(--font-mono); font-size:11px; color:var(--ink-muted); min-width:34px;}
+
+  .total-stock-main{display:flex; gap:32px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px;}
+  .total-stock-figure{display:flex; flex-direction:column; gap:2px;}
+  .total-stock-figure .num{font-family:var(--font-display); font-size:38px; line-height:1; color:var(--ink);}
+  .total-stock-figure .lbl{font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-faint);}
+  .branch-breakdown{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; padding-top:14px; border-top:1px solid var(--line);}
+  .branch-chip{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px;}
+  .branch-chip .bname{font-size:12px; font-weight:600; color:var(--ink);}
+  .branch-chip .bval{font-family:var(--font-mono); font-size:15px; color:var(--amber-deep); margin-top:3px;}
+  .branch-chip .bdate{font-family:var(--font-mono); font-size:10px; color:var(--ink-faint); margin-top:2px;}
+
+  .form-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px;}
+  .field{display:flex; flex-direction:column; gap:5px;}
+  .field label{font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em; color:var(--ink-faint);}
+  .field input, .field select{ font-family:var(--font-body); font-size:13px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg-shade); color:var(--ink); }
+  .field input:focus, .field select:focus{border-color:var(--amber-deep);}
+
+  .empty{ padding:32px 16px; text-align:center; color:var(--ink-muted); font-size:13px; }
+  .empty .big{font-family:var(--font-display); font-size:18px; color:var(--ink); margin-bottom:6px;}
+
+  .hint{font-size:12px; color:var(--ink-muted); margin-top:6px; line-height:1.5;}
+
+  .snapshot-row{display:grid; grid-template-columns:1.6fr 0.9fr 0.9fr; gap:10px; align-items:end; padding:8px 0; border-bottom:1px solid var(--line);}
+  .snapshot-row:last-child{border-bottom:none;}
+  .snapshot-item-label{font-weight:600; font-size:13px;}
+  .snapshot-item-sub{font-size:11px; color:var(--ink-muted); font-family:var(--font-mono);}
+
+  select#chartItemSelect{min-width:200px;}
+
+  .toast{ position:fixed; bottom:20px; right:20px; background:var(--ink); color:var(--surface); padding:10px 16px; border-radius:var(--radius); font-size:12.5px; box-shadow:var(--shadow); opacity:0; transform:translateY(6px); transition:opacity 0.25s, transform 0.25s; pointer-events:none; z-index:50; }
+  .toast.show{opacity:1; transform:translateY(0);}
+
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; z-index:40; padding:20px; }
+  .modal-backdrop.show{display:flex;}
+  .modal{ background:var(--surface); border-radius:var(--radius); border:1px solid var(--line); width:100%; max-width:480px; box-shadow:var(--shadow); }
+  .modal-head{padding:16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center;}
+  .modal-head h3{font-family:var(--font-display); font-weight:400; font-size:17px; margin:0;}
+  .modal-body{padding:16px;}
+  .modal-foot{padding:14px 16px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px;}
+
+  @media (max-width: 880px){
+    .app{flex-direction:column;}
+    .sidebar{width:100%; flex-direction:row; align-items:center; padding:12px 14px; overflow-x:auto;}
+    .brand{border:none; padding:0 14px 0 0; margin:0;}
+    nav.tabs{flex-direction:row; padding:0;}
+    .sidebar-foot{display:none;}
+    .content{padding:18px;}
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .snapshot-row{grid-template-columns:1fr; gap:6px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">Склад<span>Табак</span></div>
+      <div class="brand-sub">учёт остатков &amp; закупка</div>
+    </div>
+    <nav class="tabs">
+      <button data-view="dashboard" class="active">Дашборд <span class="tag">01</span></button>
+      <button data-view="stock">Ввод остатков <span class="tag">02</span></button>
+      <button data-view="movements">Списания / перемещения <span class="tag">03</span></button>
+      <button data-view="period">Расход за период <span class="tag">04</span></button>
+      <button data-view="items">Номенклатура <span class="tag">05</span></button>
+      <button data-view="branches">Филиалы <span class="tag">06</span></button>
+      <button data-view="settings">Данные <span class="tag">07</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      Данные хранятся локально<br>в этом браузере (localStorage).
+    </div>
+  </aside>
+
+  <main class="content">
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="topbar">
+        <div>
+          <h1>Дашборд</h1>
+          <div class="desc">Остаток на дату последнего снятия и статус по минимальному / критическому порогу</div>
+        </div>
+        <div class="topbar-actions">
+          <div class="scope-field">
+            <label>Филиал</label>
+            <select class="scope-select" id="dashBranchSelect"></select>
+          </div>
+          <button class="btn ghost" id="btnExportCsv">Скачать список закупки (CSV)</button>
+          <button class="btn primary" id="btnGoStock">+ Внести остатки</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="label">Позиций в номенклатуре</div><div class="value" id="kpiItems">0</div></div>
+        <div class="kpi warn"><div class="label">Требуют заказа</div><div class="value" id="kpiReorder">0</div></div>
+        <div class="kpi warn"><div class="label">Критично / нет в наличии</div><div class="value" id="kpiCritical">0</div></div>
+        <div class="kpi ok"><div class="label">К заказу, всего</div><div class="value" id="kpiToOrder">0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Остаток всего</h2></div>
+        <div class="card-body" id="totalStockWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Остатки и статус закупки</h2></div>
+        <div class="card-body" id="dashboardTableWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Динамика остатка по позиции</h2>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="chartItemSelect" class="scope-select"></select>
+            <select id="chartBranchSelect" class="scope-select"></select>
+          </div>
+        </div>
+        <div class="card-body">
+          <canvas id="stockChart" height="90"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- STOCK ENTRY -->
+    <section class="view" id="view-stock">
+      <div class="topbar">
+        <div>
+          <h1>Ввод остатков</h1>
+          <div class="desc">Фиксируете фактический остаток на конкретную дату — по нему и сверяется минимальный / критический порог</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Новое снятие остатков</h2></div>
+        <div class="card-body">
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;">
+            <div class="field" style="max-width:220px;">
+              <label>Филиал</label>
+              <select id="stockBranchSelect"></select>
+            </div>
+            <div class="field" style="max-width:200px;">
+              <label>Дата снятия</label>
+              <input type="date" id="snapshotDate">
+            </div>
+          </div>
+          <div id="snapshotForm"></div>
+          <div class="hint">Поле «приход» — необязательно, для журнала: сколько было получено от поставщика в этот филиал с прошлого снятия. Списания и перемещения между филиалами вносятся отдельно, во вкладке «Списания / перемещения».</div>
+          <div style="margin-top:14px;">
+            <button class="btn primary" id="btnSaveSnapshot">Сохранить остатки за эту дату</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>История снятий</h2>
+          <div class="scope-field">
+            <label>Показать</label>
+            <select class="scope-select" id="historyScopeSelect"></select>
+          </div>
+        </div>
+        <div class="card-body" id="snapshotHistoryWrap"></div>
+      </div>
+    </section>
+
+    <!-- MOVEMENTS: writeoffs & transfers -->
+    <section class="view" id="view-movements">
+      <div class="topbar">
+        <div>
+          <h1>Списания / перемещения</h1>
+          <div class="desc">Технические потери и перемещение табака между филиалами — отдельно от физических снятий остатков</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Списать</h2></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field"><label>Филиал</label><select id="woBranch"></select></div>
+            <div class="field"><label>Позиция</label><select id="woItem"></select></div>
+            <div class="field"><label>Дата</label><input type="date" id="woDate"></div>
+            <div class="field"><label>Количество, г</label><input type="number" min="0" step="1" id="woQty"></div>
+            <div class="field"><label>Причина</label>
+              <select id="woReason">
+                <option>Технические нужды</option>
+                <option>Брак / порча</option>
+                <option>Дегустация / промо</option>
+                <option>Корректировка по факту</option>
+                <option>Другое</option>
+              </select>
+            </div>
+            <div class="field"><label>Примечание</label><input type="text" id="woNote" placeholder="Необязательно"></div>
+          </div>
+          <div style="margin-top:14px;"><button class="btn primary" id="btnSaveWriteoff">Списать</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Переместить между филиалами</h2></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field"><label>Из филиала</label><select id="trFrom"></select></div>
+            <div class="field"><label>В филиал</label><select id="trTo"></select></div>
+            <div class="field"><label>Позиция</label><select id="trItem"></select></div>
+            <div class="field"><label>Дата</label><input type="date" id="trDate"></div>
+            <div class="field"><label>Количество, г</label><input type="number" min="0" step="1" id="trQty"></div>
+            <div class="field"><label>Примечание</label><input type="text" id="trNote" placeholder="Необязательно"></div>
+          </div>
+          <div class="hint">Запись перемещения используется в отчёте «Расход за период» — сама она не подменяет физическое снятие остатков, фактический остаток в обоих филиалах по-прежнему подтверждается очередным снятием.</div>
+          <div style="margin-top:14px;"><button class="btn primary" id="btnSaveTransfer">Переместить</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Журнал списаний и перемещений</h2></div>
+        <div class="card-body" id="movementsLogWrap"></div>
+      </div>
+    </section>
+
+    <!-- PERIOD REPORT -->
+    <section class="view" id="view-period">
+      <div class="topbar">
+        <div>
+          <h1>Расход за период</h1>
+          <div class="desc">Остаток на начало и конец периода (по датам снятий), приход, списания и перемещения — расход считается как разница за вычетом всего остального</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:end;">
+            <div class="field" style="max-width:180px;"><label>С даты</label><input type="date" id="periodFrom"></div>
+            <div class="field" style="max-width:180px;"><label>По дату</label><input type="date" id="periodTo"></div>
+            <div class="field" style="max-width:220px;"><label>Филиал</label><select id="periodBranchSelect"></select></div>
+            <button class="btn primary" id="btnRunPeriod">Показать</button>
+          </div>
+          <div class="hint">Остаток на начало/конец берётся из ближайшего снятия на дату или раньше неё. Если снятий в этом диапазоне не было — по позиции покажется «нет данных».</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Расход по позициям</h2></div>
+        <div class="card-body" id="periodTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- ITEMS -->
+    <section class="view" id="view-items">
+      <div class="topbar">
+        <div>
+          <h1>Номенклатура</h1>
+          <div class="desc">Единый каталог табака — общий для всех филиалов, остатки считаются по каждому филиалу отдельно</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="btnAddItem">+ Добавить позицию</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body" id="itemsTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- BRANCHES -->
+    <section class="view" id="view-branches">
+      <div class="topbar">
+        <div>
+          <h1>Филиалы</h1>
+          <div class="desc">Точки, по которым ведётся отдельный учёт остатков</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="btnAddBranch">+ Добавить филиал</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body" id="branchesTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- DATA / SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="topbar">
+        <div>
+          <h1>Данные</h1>
+          <div class="desc">Резервная копия и перенос данных между устройствами</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <p class="hint">Все данные хранятся только в этом браузере. Перенести на другое устройство можно через экспорт/импорт JSON.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="btnExportJson">Экспортировать данные (JSON)</button>
+            <label class="btn" style="cursor:pointer;">
+              Импортировать JSON
+              <input type="file" id="importJsonInput" accept="application/json" style="display:none;">
+            </label>
+            <button class="btn danger" id="btnResetDemo">Сбросить и загрузить демо-данные</button>
+            <button class="btn danger" id="btnClearAll">Удалить все данные</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- item edit modal -->
+<div class="modal-backdrop" id="itemModalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="itemModalTitle">Новая позиция</h3>
+      <button class="btn ghost small" id="itemModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>Бренд</label><input id="fBrand" placeholder="Напр. Tangiers"></div>
+        <div class="field"><label>Вкус</label><input id="fFlavor" placeholder="Напр. Cane Mint"></div>
+        <div class="field"><label>Ед. измерения</label>
+          <select id="fUnit"><option value="г">граммы</option><option value="уп">упаковки</option><option value="шт">штуки</option></select>
+        </div>
+        <div class="field" id="fStartStockField"><label>Нач. остаток (текущий филиал)</label><input id="fStartStock" type="number" min="0" step="1"></div>
+        <div class="field"><label>Минимальный остаток, г</label><input id="fMin" type="number" min="0" step="1" placeholder="Напр. 300"></div>
+        <div class="field"><label>Критический остаток, г</label><input id="fCritical" type="number" min="0" step="1" placeholder="Напр. 100"></div>
+      </div>
+      <div class="hint">Остаток — чистый вес табака. Минимальный и критический остаток — два независимых порога в граммах, не зависят от истории расхода: минимальный — «пора заказать», критический — «уже опасно». Сравниваются с остатком на дату последнего снятия по этому филиалу.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="itemModalCancel">Отмена</button>
+      <button class="btn primary" id="itemModalSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- branch edit modal -->
+<div class="modal-backdrop" id="branchModalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="branchModalTitle">Новый филиал</h3>
+      <button class="btn ghost small" id="branchModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>Название</label><input id="bName" placeholder="Напр. Центральный"></div>
+        <div class="field"><label>Адрес / примечание</label><input id="bNote" placeholder="Необязательно"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="branchModalCancel">Отмена</button>
+      <button class="btn primary" id="branchModalSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var DB_KEY = "tobaccoDashboardDB_v4";
+  var db = null;
+  var ALL = "__all__";
+
+  var state = { dashBranchId: ALL, stockBranchId: null, historyScope: null, chartBranchId: ALL, periodBranchId: ALL };
+
+  function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
+  function daysAgoStr(n){ var dt=new Date(); dt.setDate(dt.getDate()-n); return dt.toISOString().slice(0,10); }
+  function fmt(n, digits){
+    if(n === null || n === undefined || isNaN(n)) return "—";
+    digits = digits===undefined?0:digits;
+    return Number(n).toLocaleString('ru-RU', {minimumFractionDigits:digits, maximumFractionDigits:digits});
+  }
+  function fmtDate(d){
+    if(!d) return "—";
+    var parts = d.split('-');
+    return parts[2]+'.'+parts[1]+'.'+parts[0];
+  }
+
+  function demoData(){
+    var branches = ["Центральный","Северный","Южный","Аэропорт"].map(function(name){ return {id:uid(), name:name, note:""}; });
+    var items = [
+      {id:uid(), brand:"Musthave", flavor:"Ice Lychee", unit:"г", packSize:25, minStock:300, criticalStock:100},
+      {id:uid(), brand:"Sebero", flavor:"Grape Mint", unit:"г", packSize:25, minStock:250, criticalStock:75},
+      {id:uid(), brand:"Overdose", flavor:"Blue Fog", unit:"г", packSize:100, minStock:400, criticalStock:100},
+      {id:uid(), brand:"Burn Black", flavor:"Cherry Cola", unit:"г", packSize:25, minStock:200, criticalStock:75},
+      {id:uid(), brand:"Element", flavor:"Earth Citrus", unit:"г", packSize:25, minStock:250, criticalStock:100},
+      {id:uid(), brand:"Jent", flavor:"Passion Fruit", unit:"г", packSize:25, minStock:200, criticalStock:75},
+      {id:uid(), brand:"Smoke Angel", flavor:"Watermelon", unit:"г", packSize:25, minStock:300, criticalStock:100},
+      {id:uid(), brand:"Spectrum", flavor:"Mango Lime", unit:"г", packSize:25, minStock:250, criticalStock:75}
+    ];
+    var today = new Date();
+    function d(daysAgo){ var dt=new Date(today); dt.setDate(dt.getDate()-daysAgo); return dt.toISOString().slice(0,10); }
+    var snapshots = [];
+    var startStocks = [900, 700, 1200, 500, 650, 550, 800, 600];
+    var dailyUse =   [12,  10,  15,   8,   9,   7,   11,  8];
+    var branchMult = [1, 0.7, 0.55, 0.35];
+    items.forEach(function(item, idx){
+      branches.forEach(function(branch, bi){
+        var mult = branchMult[bi];
+        var stock = Math.round(startStocks[idx]*mult);
+        for(var day=28; day>=0; day-=7){
+          var received = day===28 ? 0 : Math.round(dailyUse[idx]*mult*7*0.9);
+          if(day!==28) stock += received;
+          snapshots.push({id:uid(), itemId:item.id, branchId:branch.id, date:d(day), stock:Math.max(0, Math.round(stock)), received: day===28?0:received});
+          stock -= dailyUse[idx]*mult*7;
+        }
+      });
+    });
+    var writeoffs = [
+      {id:uid(), itemId:items[0].id, branchId:branches[0].id, date:d(10), qty:25, reason:"Дегустация / промо", note:"Пробники для гостей"},
+      {id:uid(), itemId:items[2].id, branchId:branches[1].id, date:d(5), qty:100, reason:"Брак / порча", note:""}
+    ];
+    var transfers = [
+      {id:uid(), itemId:items[1].id, date:d(14), qty:100, fromBranchId:branches[0].id, toBranchId:branches[3].id, note:"Перекинули на Аэропорт под мероприятие"}
+    ];
+    return { branches:branches, items:items, snapshots:snapshots, writeoffs:writeoffs, transfers:transfers };
+  }
+
+  function loadDB(){
+    try{
+      var raw = localStorage.getItem(DB_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(!parsed.branches || !parsed.branches.length) parsed.branches = [{id:uid(), name:"Основной филиал", note:""}];
+        if(!parsed.writeoffs) parsed.writeoffs = [];
+        if(!parsed.transfers) parsed.transfers = [];
+        return parsed;
+      }
+      // migrate from earlier versions if present
+      var prevRaw = localStorage.getItem("tobaccoDashboardDB_v3") || localStorage.getItem("tobaccoDashboardDB_v2") || localStorage.getItem("tobaccoDashboardDB_v1");
+      if(prevRaw){
+        var old = JSON.parse(prevRaw);
+        var branches = old.branches && old.branches.length ? old.branches : [{id:uid(), name:"Основной филиал", note:""}];
+        var snaps = (old.snapshots||[]).map(function(s){ return s.branchId ? s : Object.assign({}, s, {branchId:branches[0].id}); });
+        var items = (old.items||[]).map(function(it){ return {id:it.id, brand:it.brand, flavor:it.flavor, unit:it.unit||'г', minStock:it.minStock||null, criticalStock:it.criticalStock||null}; });
+        return { branches:branches, items:items, snapshots:snaps, writeoffs:old.writeoffs||[], transfers:old.transfers||[] };
+      }
+    }catch(e){ console.error("DB load error", e); }
+    return demoData();
+  }
+  function saveDB(){
+    try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    catch(e){ console.error("DB save error", e); toast("Не удалось сохранить данные в этом браузере"); }
+  }
+
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+  }
+
+  function branchName(id){
+    var b = db.branches.find(function(x){return x.id===id;});
+    return b ? b.name : "—";
+  }
+
+  // ---------- data access ----------
+  function itemSnapshots(itemId, branchId){
+    return db.snapshots.filter(function(s){ return s.itemId===itemId && (!branchId || s.branchId===branchId); })
+      .sort(function(a,b){ return a.date.localeCompare(b.date); });
+  }
+
+  // stock + date of last count for a single item at a single concrete branch
+  function branchStock(item, branchId){
+    var snaps = itemSnapshots(item.id, branchId);
+    var last = snaps.length ? snaps[snaps.length-1] : null;
+    return { currentStock: last ? last.stock : 0, lastDate: last ? last.date : null, hasData: !!last };
+  }
+
+  // nearest snapshot with date <= dateStr
+  function stockAtOrBefore(itemId, branchId, dateStr){
+    var snaps = itemSnapshots(itemId, branchId);
+    var found = null;
+    for(var i=0;i<snaps.length;i++){
+      if(snaps[i].date <= dateStr) found = snaps[i]; else break;
+    }
+    return found;
+  }
+
+  function computeStats(item, branchId){
+    var currentStock = 0, hasData = false, lastDate = null, oldestLastDate = null;
+    if(branchId === ALL){
+      db.branches.forEach(function(b){
+        var r = branchStock(item, b.id);
+        currentStock += r.currentStock;
+        if(r.hasData){
+          hasData = true;
+          if(!lastDate || r.lastDate > lastDate) lastDate = r.lastDate;
+          if(!oldestLastDate || r.lastDate < oldestLastDate) oldestLastDate = r.lastDate;
+        }
+      });
+    } else {
+      var r = branchStock(item, branchId);
+      currentStock = r.currentStock; hasData = r.hasData; lastDate = r.lastDate; oldestLastDate = r.lastDate;
+    }
+
+    var hasMin = item.minStock!==null && item.minStock!==undefined && item.minStock!=="" && Number(item.minStock)>0;
+    var minStock = hasMin ? Number(item.minStock) : 0;
+    var hasCritical = item.criticalStock!==null && item.criticalStock!==undefined && item.criticalStock!=="" && Number(item.criticalStock)>0;
+    var criticalStock = hasCritical ? Number(item.criticalStock) : 0;
+
+    var target = hasMin ? minStock : (hasCritical ? criticalStock*2 : 0);
+    var status = "unknown";
+    var recommendedQty = 0;
+
+    if(hasCritical && currentStock <= criticalStock){
+      status = "critical";
+      recommendedQty = Math.max(0, target - currentStock);
+    } else if(hasMin && currentStock <= minStock){
+      status = "soon";
+      recommendedQty = Math.max(0, target - currentStock);
+    } else if(hasMin || hasCritical){
+      status = "ok";
+    } else {
+      status = "unknown";
+    }
+
+    return {
+      currentStock:currentStock, hasData:hasData, lastDate:lastDate, oldestLastDate:oldestLastDate,
+      hasMin:hasMin, minStock:minStock, hasCritical:hasCritical, criticalStock:criticalStock,
+      target:target, recommendedQty:Math.round(recommendedQty), status:status
+    };
+  }
+
+  var STATUS_LABEL = { ok:"Запас в норме", soon:"Пора заказать", critical:"Критично", unknown:"Нет данных" };
+
+  function gaugeSvg(pct, status){
+    pct = Math.max(0, Math.min(1, pct));
+    var color = status==="critical" ? "var(--brick)" : status==="soon" ? "var(--warn)" : status==="ok" ? "var(--olive)" : "var(--ink-faint)";
+    var w=26, h=34, fillH = Math.round((h-6)*pct);
+    return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'
+      + '<rect x="1" y="1" width="'+(w-2)+'" height="4" rx="1" fill="var(--ink-faint)"/>'
+      + '<rect x="2" y="6" width="'+(w-4)+'" height="'+(h-7)+'" rx="1.5" fill="var(--surface-2)" stroke="var(--line)"/>'
+      + '<rect x="2" y="'+(6+(h-7)-fillH)+'" width="'+(w-4)+'" height="'+fillH+'" rx="1.5" fill="'+color+'" class="gauge-fill"/>'
+      + '</svg>';
+  }
+
+  var $ = function(sel, root){ return (root||document).querySelector(sel); };
+  var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
+
+  function switchView(name){
+    $$('.view').forEach(function(v){ v.classList.toggle('active', v.id==='view-'+name); });
+    $$('nav.tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.view===name); });
+    if(name==='dashboard') renderDashboard();
+    if(name==='stock') renderStockView();
+    if(name==='movements') renderMovementsView();
+    if(name==='period') renderPeriodView();
+    if(name==='items') renderItemsView();
+    if(name==='branches') renderBranchesView();
+  }
+
+  function fillBranchSelect(sel, includeAll, selectedVal){
+    var opts = [];
+    if(includeAll) opts.push('<option value="'+ALL+'">Все филиалы (сводно)</option>');
+    db.branches.forEach(function(b){ opts.push('<option value="'+b.id+'">'+esc(b.name)+'</option>'); });
+    sel.innerHTML = opts.join('');
+    if(selectedVal && (selectedVal===ALL || db.branches.some(function(b){return b.id===selectedVal;}))){
+      sel.value = selectedVal;
+    }
+  }
+  function fillItemSelect(sel){
+    sel.innerHTML = db.items.map(function(it){ return '<option value="'+it.id+'">'+esc(it.brand)+' — '+esc(it.flavor)+'</option>'; }).join('');
+  }
+
+  // ================= DASHBOARD =================
+  function renderDashboard(){
+    if(!db.branches.length){
+      $('#dashboardTableWrap').innerHTML = '<div class="empty"><div class="big">Сначала добавьте филиал</div>Перейдите во вкладку «Филиалы».</div>';
+      $('#kpiItems').textContent = '0'; $('#kpiReorder').textContent='0'; $('#kpiCritical').textContent='0'; $('#kpiToOrder').textContent='0';
+      return;
+    }
+    if(!state.dashBranchId) state.dashBranchId = ALL;
+    fillBranchSelect($('#dashBranchSelect'), true, state.dashBranchId);
+
+    var items = db.items;
+    var branchId = $('#dashBranchSelect').value;
+    var reorderCount=0, criticalCount=0, totalToOrder=0;
+    var rows = items.map(function(item){
+      var s = computeStats(item, branchId);
+      if(s.status==='soon') reorderCount++;
+      if(s.status==='critical'){ reorderCount++; criticalCount++; }
+      if(s.recommendedQty>0) totalToOrder += s.recommendedQty;
+      return {item:item, s:s};
+    });
+
+    $('#kpiItems').textContent = items.length;
+    $('#kpiReorder').textContent = reorderCount;
+    $('#kpiCritical').textContent = criticalCount;
+    $('#kpiToOrder').textContent = fmt(totalToOrder) + ' г';
+
+    if(!items.length){
+      $('#dashboardTableWrap').innerHTML = '<div class="empty"><div class="big">Пока нет позиций</div>Добавьте табак во вкладке «Номенклатура», затем внесите первые остатки.</div>';
+    } else {
+      var html = '<table><thead><tr>'
+        + '<th>Позиция</th><th>Гейдж</th><th class="num">Остаток</th><th class="num">К заказу, факт</th><th class="num">К заказу, упаковками</th><th>Статус</th>'
+        + '</tr></thead><tbody>';
+      rows.forEach(function(r){
+        var item=r.item, s=r.s;
+        var pct = s.target>0 ? s.currentStock/s.target : (s.currentStock>0?1:0);
+        var pctKnown = s.hasMin || s.hasCritical;
+        var thresholdBits = [];
+        if(s.hasMin) thresholdBits.push('мин: '+fmt(s.minStock)+' '+esc(item.unit));
+        if(s.hasCritical) thresholdBits.push('крит: '+fmt(s.criticalStock)+' '+esc(item.unit));
+        var thresholdLabel = thresholdBits.length ? ('<div class="item-brand">'+thresholdBits.join(' · ')+'</div>') : '';
+        var dateLabel = s.hasData
+          ? ('<div class="item-date">на '+fmtDate(branchId===ALL ? s.oldestLastDate : s.lastDate)+(branchId===ALL && s.oldestLastDate!==s.lastDate ? '&#8211;'+fmtDate(s.lastDate) : '')+'</div>')
+          : '<div class="item-date">остатков ещё не вносили</div>';
+        var factCell = s.recommendedQty>0 ? (fmt(s.recommendedQty)+' '+esc(item.unit)) : '—';
+        var packCell = '—';
+        if(s.recommendedQty>0 && item.packSize && Number(item.packSize)>0){
+          var packs = Math.ceil(s.recommendedQty / Number(item.packSize));
+          packCell = packs+' уп. <span style="color:var(--ink-faint);">('+fmt(packs*Number(item.packSize))+' '+esc(item.unit)+')</span>';
+        } else if(s.recommendedQty>0){
+          packCell = '<span style="color:var(--ink-faint);">граммовка не задана</span>';
+        }
+        html += '<tr>'
+          + '<td><div class="item-name">'+esc(item.flavor)+'</div><div class="item-brand">'+esc(item.brand)+'</div>'+thresholdLabel+'</td>'
+          + '<td><div class="gauge">'+gaugeSvg(pct, s.status)+'<span class="gauge-pct">'+(pctKnown? fmt(pct*100)+'%':'—')+'</span></div></td>'
+          + '<td class="num">'+fmt(s.currentStock)+' '+esc(item.unit)+dateLabel+'</td>'
+          + '<td class="num">'+factCell+'</td>'
+          + '<td class="num">'+packCell+'</td>'
+          + '<td><span class="badge '+s.status+'">'+STATUS_LABEL[s.status]+'</span></td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+      $('#dashboardTableWrap').innerHTML = html;
+    }
+
+    renderTotalStock(branchId);
+    renderChartSelects();
+    renderChart();
+  }
+
+  function renderTotalStock(branchId){
+    var wrap = $('#totalStockWrap');
+    if(!db.items.length){ wrap.innerHTML = '<div class="empty">Пока нет позиций для подсчёта.</div>'; return; }
+
+    function totalsFor(bId){
+      var byUnit = {};
+      db.items.forEach(function(item){
+        var stock = bId===ALL
+          ? db.branches.reduce(function(sum,b){ return sum + branchStock(item, b.id).currentStock; }, 0)
+          : branchStock(item, bId).currentStock;
+        byUnit[item.unit] = (byUnit[item.unit]||0) + stock;
+      });
+      return byUnit;
+    }
+
+    var mainTotals = totalsFor(branchId);
+    var figuresHtml = Object.keys(mainTotals).map(function(unit){
+      return '<div class="total-stock-figure"><div class="num">'+fmt(mainTotals[unit])+' '+esc(unit)+'</div><div class="lbl">суммарный остаток</div></div>';
+    }).join('');
+
+    var html = '<div class="total-stock-main">'+figuresHtml+'</div>';
+
+    if(branchId === ALL && db.branches.length>1){
+      html += '<div class="branch-breakdown">';
+      db.branches.forEach(function(b){
+        var byUnit = totalsFor(b.id);
+        var parts = Object.keys(byUnit).map(function(u){ return fmt(byUnit[u])+' '+esc(u); }).join(' · ');
+        var lastDates = db.items.map(function(it){ return branchStock(it, b.id).lastDate; }).filter(Boolean).sort();
+        var latest = lastDates.length ? lastDates[lastDates.length-1] : null;
+        html += '<div class="branch-chip">'
+          + '<div class="bname">'+esc(b.name)+'</div>'
+          + '<div class="bval">'+(parts||'0')+'</div>'
+          + '<div class="bdate">'+(latest? 'на '+fmtDate(latest) : 'нет данных')+'</div>'
+          + '</div>';
+      });
+      html += '</div>';
+    }
+
+    wrap.innerHTML = html;
+  }
+
+  function renderChartSelects(){
+    var itemSel = $('#chartItemSelect');
+    var prevItem = itemSel.value;
+    fillItemSelect(itemSel);
+    if(prevItem && db.items.some(function(i){return i.id===prevItem;})) itemSel.value = prevItem;
+    fillBranchSelect($('#chartBranchSelect'), true, state.chartBranchId || ALL);
+  }
+
+  var chartInstance = null;
+  function renderChart(){
+    var canvas = $('#stockChart');
+    if(!db.items.length || !db.branches.length){ if(chartInstance) chartInstance.destroy(); return; }
+    var itemId = $('#chartItemSelect').value || db.items[0].id;
+    var branchId = $('#chartBranchSelect').value || ALL;
+    state.chartBranchId = branchId;
+
+    var branchesForChart = branchId === ALL ? db.branches : [db.branches.find(function(b){return b.id===branchId;})].filter(Boolean);
+    var perBranchSnaps = branchesForChart.map(function(b){ return {branch:b, snaps:itemSnapshots(itemId, b.id)}; });
+
+    var allDates = {};
+    perBranchSnaps.forEach(function(bs){ bs.snaps.forEach(function(s){ allDates[s.date] = true; }); });
+    var labels = Object.keys(allDates).sort();
+
+    var palette = ['#A78BFA','#34D399','#F87171','#B7AED1','#FBBF24'];
+    var datasets = perBranchSnaps.map(function(bs, idx){
+      var byDate = {};
+      bs.snaps.forEach(function(s){ byDate[s.date] = s.stock; });
+      var data = labels.map(function(dt){ return byDate.hasOwnProperty(dt) ? byDate[dt] : null; });
+      var isSingle = branchesForChart.length===1;
+      return {
+        label: bs.branch.name,
+        data: data,
+        spanGaps: true,
+        borderColor: isSingle ? '#9B5DE5' : palette[idx%palette.length],
+        backgroundColor: isSingle ? 'rgba(155,93,229,0.16)' : 'transparent',
+        fill: isSingle,
+        tension:0.25,
+        pointRadius: isSingle ? 3 : 2.5,
+        pointBackgroundColor: isSingle ? '#7C3AED' : palette[idx%palette.length]
+      };
+    });
+
+    if(chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(canvas.getContext('2d'), {
+      type:'line',
+      data:{ labels:labels, datasets:datasets },
+      options:{
+        responsive:true,
+        plugins:{ legend:{display: branchesForChart.length>1, labels:{font:{family:'IBM Plex Sans', size:11}, color:'#B7AED1'}} },
+        scales:{
+          x:{ grid:{color:'#3A2C5C'}, ticks:{color:'#B7AED1', font:{family:'IBM Plex Mono', size:10.5}} },
+          y:{ grid:{color:'#3A2C5C'}, ticks:{color:'#B7AED1', font:{family:'IBM Plex Mono', size:10.5}}, beginAtZero:true }
+        }
+      }
+    });
+  }
+
+  // ================= STOCK ENTRY =================
+  function renderStockView(){
+    if(!db.branches.length){
+      $('#snapshotForm').innerHTML = '<div class="empty">Сначала добавьте филиал во вкладке «Филиалы».</div>';
+      $('#stockBranchSelect').innerHTML = '';
+      $('#snapshotHistoryWrap').innerHTML = '';
+      return;
+    }
+    if(!state.stockBranchId || !db.branches.some(function(b){return b.id===state.stockBranchId;})) state.stockBranchId = db.branches[0].id;
+    fillBranchSelect($('#stockBranchSelect'), false, state.stockBranchId);
+    $('#snapshotDate').value = todayStr();
+
+    var branchId = $('#stockBranchSelect').value;
+    var wrap = $('#snapshotForm');
+    if(!db.items.length){
+      wrap.innerHTML = '<div class="empty">Сначала добавьте позиции во вкладке «Номенклатура».</div>';
+    } else {
+      wrap.innerHTML = db.items.map(function(item){
+        var r = branchStock(item, branchId);
+        return '<div class="snapshot-row" data-item="'+item.id+'">'
+          + '<div><div class="snapshot-item-label">'+esc(item.flavor)+'</div><div class="snapshot-item-sub">'+esc(item.brand)+' · пред. остаток: '+fmt(r.currentStock)+' '+esc(item.unit)+(r.lastDate?' (на '+fmtDate(r.lastDate)+')':'')+'</div></div>'
+          + '<div class="field"><label>Приход</label><input type="number" min="0" step="1" class="inReceived" value="0"></div>'
+          + '<div class="field"><label>Текущий остаток</label><input type="number" min="0" step="1" class="inStock" placeholder="'+esc(item.unit)+'"></div>'
+          + '</div>';
+      }).join('');
+    }
+
+    if(!state.historyScope) state.historyScope = branchId;
+    fillBranchSelect($('#historyScopeSelect'), true, state.historyScope);
+    renderSnapshotHistory();
+  }
+
+  function renderSnapshotHistory(){
+    var wrap = $('#snapshotHistoryWrap');
+    var scope = $('#historyScopeSelect').value || ALL;
+    var list = db.snapshots.filter(function(s){ return scope===ALL || s.branchId===scope; });
+    if(!list.length){
+      wrap.innerHTML = '<div class="empty">Снятий остатков пока нет.</div>';
+      return;
+    }
+    var byDate = {};
+    list.forEach(function(s){ byDate[s.date] = byDate[s.date] || []; byDate[s.date].push(s); });
+    var dates = Object.keys(byDate).sort().reverse();
+    var html = '<table><thead><tr><th>Дата</th><th>Филиал</th><th>Позиция</th><th class="num">Приход</th><th class="num">Остаток</th><th></th></tr></thead><tbody>';
+    dates.forEach(function(date){
+      byDate[date].forEach(function(s){
+        var item = db.items.find(function(i){ return i.id===s.itemId; });
+        if(!item) return;
+        html += '<tr>'
+          + '<td class="num">'+fmtDate(date)+'</td>'
+          + '<td><span class="badge branch">'+esc(branchName(s.branchId))+'</span></td>'
+          + '<td>'+esc(item.brand)+' — '+esc(item.flavor)+'</td>'
+          + '<td class="num">'+fmt(s.received||0)+'</td>'
+          + '<td class="num">'+fmt(s.stock)+' '+esc(item.unit)+'</td>'
+          + '<td><button class="btn ghost small" data-del-snapshot="'+s.id+'">Удалить</button></td>'
+          + '</tr>';
+      });
+    });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  // ================= MOVEMENTS: WRITEOFFS & TRANSFERS =================
+  function renderMovementsView(){
+    if(!db.branches.length || !db.items.length){
+      $('#movementsLogWrap').innerHTML = '<div class="empty">Сначала добавьте филиал и хотя бы одну позицию.</div>';
+      return;
+    }
+    fillBranchSelect($('#woBranch'), false, state.stockBranchId || db.branches[0].id);
+    fillItemSelect($('#woItem'));
+    $('#woDate').value = todayStr();
+
+    fillBranchSelect($('#trFrom'), false, db.branches[0].id);
+    fillBranchSelect($('#trTo'), false, db.branches.length>1 ? db.branches[1].id : db.branches[0].id);
+    fillItemSelect($('#trItem'));
+    $('#trDate').value = todayStr();
+
+    renderMovementsLog();
+  }
+
+  function renderMovementsLog(){
+    var wrap = $('#movementsLogWrap');
+    var events = [];
+    (db.writeoffs||[]).forEach(function(w){
+      var item = db.items.find(function(i){return i.id===w.itemId;});
+      if(!item) return;
+      events.push({ date:w.date, type:'writeoff', html:
+        '<td class="num">'+fmtDate(w.date)+'</td>'
+        + '<td><span class="badge writeoff">Списание</span></td>'
+        + '<td><span class="badge branch">'+esc(branchName(w.branchId))+'</span></td>'
+        + '<td>'+esc(item.brand)+' — '+esc(item.flavor)+'</td>'
+        + '<td class="num">−'+fmt(w.qty)+' '+esc(item.unit)+'</td>'
+        + '<td>'+esc(w.reason||'')+(w.note?' · '+esc(w.note):'')+'</td>'
+        + '<td><button class="btn ghost small" data-del-writeoff="'+w.id+'">Удалить</button></td>'
+      });
+    });
+    (db.transfers||[]).forEach(function(t){
+      var item = db.items.find(function(i){return i.id===t.itemId;});
+      if(!item) return;
+      events.push({ date:t.date, type:'transfer', html:
+        '<td class="num">'+fmtDate(t.date)+'</td>'
+        + '<td><span class="badge transfer">Перемещение</span></td>'
+        + '<td><span class="badge branch">'+esc(branchName(t.fromBranchId))+'</span> &#8594; <span class="badge branch">'+esc(branchName(t.toBranchId))+'</span></td>'
+        + '<td>'+esc(item.brand)+' — '+esc(item.flavor)+'</td>'
+        + '<td class="num">'+fmt(t.qty)+' '+esc(item.unit)+'</td>'
+        + '<td>'+esc(t.note||'')+'</td>'
+        + '<td><button class="btn ghost small" data-del-transfer="'+t.id+'">Удалить</button></td>'
+      });
+    });
+
+    if(!events.length){
+      wrap.innerHTML = '<div class="empty">Списаний и перемещений пока нет.</div>';
+      return;
+    }
+    events.sort(function(a,b){ return b.date.localeCompare(a.date); });
+    var html = '<table><thead><tr><th>Дата</th><th>Тип</th><th>Филиал</th><th>Позиция</th><th class="num">Кол-во</th><th>Комментарий</th><th></th></tr></thead><tbody>';
+    events.forEach(function(e){ html += '<tr>'+e.html+'</tr>'; });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  // ================= PERIOD REPORT =================
+  function sumReceiptsInRange(itemId, branchId, dateAfterExclusive, dateBeforeInclusive){
+    return itemSnapshots(itemId, branchId).filter(function(s){
+      return s.date > dateAfterExclusive && s.date <= dateBeforeInclusive;
+    }).reduce(function(sum,s){ return sum + (Number(s.received)||0); }, 0);
+  }
+  function sumWriteoffsInRange(itemId, branchId, dateAfterExclusive, dateBeforeInclusive){
+    return (db.writeoffs||[]).filter(function(w){
+      return w.itemId===itemId && w.branchId===branchId && w.date > dateAfterExclusive && w.date <= dateBeforeInclusive;
+    }).reduce(function(sum,w){ return sum + (Number(w.qty)||0); }, 0);
+  }
+  function sumTransfersInRange(itemId, branchId, dateAfterExclusive, dateBeforeInclusive){
+    var out = 0, inn = 0;
+    (db.transfers||[]).forEach(function(t){
+      if(t.itemId!==itemId) return;
+      if(!(t.date > dateAfterExclusive && t.date <= dateBeforeInclusive)) return;
+      if(t.fromBranchId===branchId) out += Number(t.qty)||0;
+      if(t.toBranchId===branchId) inn += Number(t.qty)||0;
+    });
+    return { out:out, inn:inn };
+  }
+
+  // period stats for one item at one concrete branch
+  function branchPeriodStats(item, branchId, fromDate, toDate){
+    var openSnap = stockAtOrBefore(item.id, branchId, fromDate);
+    var closeSnap = stockAtOrBefore(item.id, branchId, toDate);
+    if(!openSnap || !closeSnap){ return { hasData:false }; }
+    var openStock = openSnap.stock, openDate = openSnap.date;
+    var closeStock = closeSnap.stock, closeDate = closeSnap.date;
+    var receipts = sumReceiptsInRange(item.id, branchId, openDate, closeDate);
+    var writeoff = sumWriteoffsInRange(item.id, branchId, openDate, closeDate);
+    var tr = sumTransfersInRange(item.id, branchId, openDate, closeDate);
+    var consumption = openStock + receipts - writeoff - tr.out + tr.inn - closeStock;
+    return {
+      hasData:true, openStock:openStock, openDate:openDate, closeStock:closeStock, closeDate:closeDate,
+      receipts:receipts, writeoff:writeoff, transferOut:tr.out, transferIn:tr.inn, consumption:consumption
+    };
+  }
+
+  function itemPeriodStats(item, branchId, fromDate, toDate){
+    if(branchId !== ALL) return branchPeriodStats(item, branchId, fromDate, toDate);
+    var agg = { hasData:false, openStock:0, closeStock:0, receipts:0, writeoff:0, transferOut:0, transferIn:0, consumption:0 };
+    db.branches.forEach(function(b){
+      var r = branchPeriodStats(item, b.id, fromDate, toDate);
+      if(!r.hasData) return;
+      agg.hasData = true;
+      agg.openStock += r.openStock; agg.closeStock += r.closeStock;
+      agg.receipts += r.receipts; agg.writeoff += r.writeoff;
+      agg.transferOut += r.transferOut; agg.transferIn += r.transferIn;
+      agg.consumption += r.consumption;
+    });
+    return agg;
+  }
+
+  function renderPeriodView(){
+    if(!db.branches.length){
+      $('#periodTableWrap').innerHTML = '<div class="empty">Сначала добавьте филиал во вкладке «Филиалы».</div>';
+      return;
+    }
+    if(!$('#periodFrom').value) $('#periodFrom').value = daysAgoStr(7);
+    if(!$('#periodTo').value) $('#periodTo').value = todayStr();
+    fillBranchSelect($('#periodBranchSelect'), true, state.periodBranchId);
+    runPeriodReport();
+  }
+
+  function runPeriodReport(){
+    var wrap = $('#periodTableWrap');
+    var from = $('#periodFrom').value, to = $('#periodTo').value;
+    var branchId = $('#periodBranchSelect').value || ALL;
+    state.periodBranchId = branchId;
+    if(!from || !to){ wrap.innerHTML = '<div class="empty">Укажите обе даты периода.</div>'; return; }
+    if(from > to){ wrap.innerHTML = '<div class="empty">Дата «С» позже даты «По» — поменяйте местами.</div>'; return; }
+    if(!db.items.length){ wrap.innerHTML = '<div class="empty">Пока нет позиций в номенклатуре.</div>'; return; }
+
+    var html = '<table><thead><tr>'
+      + '<th>Позиция</th><th class="num">Начало</th><th class="num">Приход</th><th class="num">Списано</th><th class="num">Перемещение</th><th class="num">Конец</th><th class="num">Расход за период</th>'
+      + '</tr></thead><tbody>';
+    db.items.forEach(function(item){
+      var s = itemPeriodStats(item, branchId, from, to);
+      if(!s.hasData){
+        html += '<tr><td><div class="item-name">'+esc(item.flavor)+'</div><div class="item-brand">'+esc(item.brand)+'</div></td>'
+          + '<td class="num" colspan="6" style="text-align:center; color:var(--ink-faint);">нет снятий в этом диапазоне</td></tr>';
+        return;
+      }
+      var transferNet = s.transferIn - s.transferOut;
+      var transferLabel = transferNet===0 ? '—' : (transferNet>0? '+'+fmt(transferNet) : fmt(transferNet)) + ' ' + esc(item.unit);
+      var openLabel = branchId===ALL ? fmt(s.openStock)+' '+esc(item.unit) : fmt(s.openStock)+' '+esc(item.unit)+'<div class="item-date">на '+fmtDate(s.openDate)+'</div>';
+      var closeLabel = branchId===ALL ? fmt(s.closeStock)+' '+esc(item.unit) : fmt(s.closeStock)+' '+esc(item.unit)+'<div class="item-date">на '+fmtDate(s.closeDate)+'</div>';
+      var consumptionColor = s.consumption<0 ? 'style="color:var(--brick);"' : '';
+      html += '<tr>'
+        + '<td><div class="item-name">'+esc(item.flavor)+'</div><div class="item-brand">'+esc(item.brand)+'</div></td>'
+        + '<td class="num">'+openLabel+'</td>'
+        + '<td class="num">'+(s.receipts>0? fmt(s.receipts)+' '+esc(item.unit) : '—')+'</td>'
+        + '<td class="num">'+(s.writeoff>0? fmt(s.writeoff)+' '+esc(item.unit) : '—')+'</td>'
+        + '<td class="num">'+transferLabel+'</td>'
+        + '<td class="num">'+closeLabel+'</td>'
+        + '<td class="num" '+consumptionColor+'>'+fmt(s.consumption)+' '+esc(item.unit)+'</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table>';
+    html += '<div class="hint">Отрицательный расход (выделен красным) означает, что за период стало «больше, чем сходится» — скорее всего не внесён какой-то приход или перемещение.</div>';
+    wrap.innerHTML = html;
+  }
+
+  // ================= ITEMS =================
+  function renderItemsView(){
+    var wrap = $('#itemsTableWrap');
+    if(!db.items.length){
+      wrap.innerHTML = '<div class="empty"><div class="big">Список пуст</div>Нажмите «Добавить позицию», чтобы завести первый табак.</div>';
+      return;
+    }
+    var html = '<table><thead><tr><th>Позиция</th><th class="num">Итого на складах</th><th class="num">Упаковка</th><th class="num">Мин. остаток</th><th class="num">Крит. остаток</th><th></th></tr></thead><tbody>';
+    db.items.forEach(function(item){
+      var total = 0;
+      db.branches.forEach(function(b){ total += branchStock(item, b.id).currentStock; });
+      html += '<tr>'
+        + '<td><div class="item-name">'+esc(item.flavor)+'</div><div class="item-brand">'+esc(item.brand)+' · '+esc(item.unit)+'</div></td>'
+        + '<td class="num">'+fmt(total)+' '+esc(item.unit)+'</td>'
+        + '<td class="num">'+(item.packSize? fmt(item.packSize)+' г/уп.':'—')+'</td>'
+        + '<td class="num">'+(item.minStock? fmt(item.minStock)+' '+esc(item.unit):'—')+'</td>'
+        + '<td class="num">'+(item.criticalStock? fmt(item.criticalStock)+' '+esc(item.unit):'—')+'</td>'
+        + '<td style="white-space:nowrap;"><button class="btn ghost small" data-edit-item="'+item.id+'">Изменить</button> <button class="btn ghost small" data-del-item="'+item.id+'">Удалить</button></td>'
+        + '</tr>';
+    });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  // ================= BRANCHES =================
+  function renderBranchesView(){
+    var wrap = $('#branchesTableWrap');
+    if(!db.branches.length){
+      wrap.innerHTML = '<div class="empty"><div class="big">Филиалов пока нет</div>Добавьте первый, чтобы начать вносить остатки.</div>';
+      return;
+    }
+    var html = '<table><thead><tr><th>Название</th><th>Примечание</th><th class="num">Позиций с данными</th><th></th></tr></thead><tbody>';
+    db.branches.forEach(function(b){
+      var itemsWithData = db.items.filter(function(it){ return db.snapshots.some(function(s){ return s.itemId===it.id && s.branchId===b.id; }); }).length;
+      html += '<tr>'
+        + '<td class="item-name">'+esc(b.name)+'</td>'
+        + '<td>'+(b.note? esc(b.note):'—')+'</td>'
+        + '<td class="num">'+itemsWithData+' / '+db.items.length+'</td>'
+        + '<td style="white-space:nowrap;"><button class="btn ghost small" data-edit-branch="'+b.id+'">Изменить</button> <button class="btn ghost small" data-del-branch="'+b.id+'">Удалить</button></td>'
+        + '</tr>';
+    });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  function esc(s){
+    return String(s===undefined||s===null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------- item modal ----------
+  var editingItemId = null;
+  function openItemModal(itemId){
+    editingItemId = itemId || null;
+    var item = itemId ? db.items.find(function(i){return i.id===itemId;}) : null;
+    $('#itemModalTitle').textContent = item ? 'Изменить позицию' : 'Новая позиция';
+    $('#fBrand').value = item ? item.brand : '';
+    $('#fFlavor').value = item ? item.flavor : '';
+    $('#fUnit').value = item ? item.unit : 'г';
+    $('#fStartStock').value = '';
+    $('#fStartStockField').style.display = item ? 'none' : '';
+    var startBranchName = state.stockBranchId ? branchName(state.stockBranchId) : (db.branches[0]?db.branches[0].name:'—');
+    $('#fStartStockField label').textContent = 'Нач. остаток (' + startBranchName + ')';
+    $('#fMin').value = item && item.minStock ? item.minStock : '';
+    $('#fCritical').value = item && item.criticalStock ? item.criticalStock : '';
+    var known = lookupPackSize($('#fBrand').value);
+    $('#fPackSize').value = item && item.packSize ? item.packSize : (known || '');
+    $('#itemModalBackdrop').classList.add('show');
+    $('#fBrand').focus();
+  }
+  function closeItemModal(){ $('#itemModalBackdrop').classList.remove('show'); editingItemId=null; }
+
+  function saveItemModal(){
+    var brand = $('#fBrand').value.trim();
+    var flavor = $('#fFlavor').value.trim();
+    if(!brand || !flavor){ toast('Укажите бренд и вкус'); return; }
+    var payload = {
+      brand:brand, flavor:flavor, unit:$('#fUnit').value,
+      packSize: $('#fPackSize').value===''? null : Number($('#fPackSize').value),
+      minStock: $('#fMin').value===''? null : Number($('#fMin').value),
+      criticalStock: $('#fCritical').value===''? null : Number($('#fCritical').value)
+    };
+    if(editingItemId){
+      var item = db.items.find(function(i){return i.id===editingItemId;});
+      Object.assign(item, payload);
+    } else {
+      var newItem = Object.assign({id:uid()}, payload);
+      db.items.push(newItem);
+      var start = $('#fStartStock').value;
+      var targetBranch = state.stockBranchId || (db.branches[0] && db.branches[0].id);
+      if(start!=='' && targetBranch){
+        db.snapshots.push({id:uid(), itemId:newItem.id, branchId:targetBranch, date:todayStr(), stock:Number(start), received:0});
+      }
+    }
+    saveDB();
+    closeItemModal();
+    renderItemsView();
+    toast('Сохранено');
+  }
+
+  // ---------- branch modal ----------
+  var editingBranchId = null;
+  function openBranchModal(branchId){
+    editingBranchId = branchId || null;
+    var b = branchId ? db.branches.find(function(x){return x.id===branchId;}) : null;
+    $('#branchModalTitle').textContent = b ? 'Изменить филиал' : 'Новый филиал';
+    $('#bName').value = b ? b.name : '';
+    $('#bNote').value = b ? (b.note||'') : '';
+    $('#branchModalBackdrop').classList.add('show');
+    $('#bName').focus();
+  }
+  function closeBranchModal(){ $('#branchModalBackdrop').classList.remove('show'); editingBranchId=null; }
+  function saveBranchModal(){
+    var name = $('#bName').value.trim();
+    if(!name){ toast('Укажите название филиала'); return; }
+    if(editingBranchId){
+      var b = db.branches.find(function(x){return x.id===editingBranchId;});
+      b.name = name; b.note = $('#bNote').value.trim();
+    } else {
+      db.branches.push({id:uid(), name:name, note:$('#bNote').value.trim()});
+    }
+    saveDB();
+    closeBranchModal();
+    renderBranchesView();
+    toast('Сохранено');
+  }
+
+  // ---------- events ----------
+  document.addEventListener('DOMContentLoaded', function(){
+    db = loadDB();
+    saveDB();
+
+    $$('nav.tabs button').forEach(function(b){
+      b.addEventListener('click', function(){ switchView(b.dataset.view); });
+    });
+    $('#btnGoStock').addEventListener('click', function(){ switchView('stock'); });
+
+    $('#dashBranchSelect').addEventListener('change', function(){ state.dashBranchId = this.value; renderDashboard(); });
+
+    $('#btnAddItem').addEventListener('click', function(){ openItemModal(null); });
+    $('#itemModalClose').addEventListener('click', closeItemModal);
+    $('#itemModalCancel').addEventListener('click', closeItemModal);
+    $('#itemModalSave').addEventListener('click', saveItemModal);
+    $('#itemModalBackdrop').addEventListener('click', function(e){ if(e.target===this) closeItemModal(); });
+    $('#fBrand').addEventListener('input', function(){
+      if($('#fPackSize').value!=='') return; // не перезаписываем то, что уже ввели вручную
+      var known = lookupPackSize(this.value);
+      if(known) $('#fPackSize').value = known;
+    });
+
+    $('#btnAddBranch').addEventListener('click', function(){ openBranchModal(null); });
+    $('#branchModalClose').addEventListener('click', closeBranchModal);
+    $('#branchModalCancel').addEventListener('click', closeBranchModal);
+    $('#branchModalSave').addEventListener('click', saveBranchModal);
+    $('#branchModalBackdrop').addEventListener('click', function(e){ if(e.target===this) closeBranchModal(); });
+
+    $('#itemsTableWrap').addEventListener('click', function(e){
+      var editId = e.target.getAttribute('data-edit-item');
+      var delId = e.target.getAttribute('data-del-item');
+      if(editId) openItemModal(editId);
+      if(delId){
+        if(confirm('Удалить позицию и все связанные снятия/списания/перемещения по всем филиалам?')){
+          db.items = db.items.filter(function(i){return i.id!==delId;});
+          db.snapshots = db.snapshots.filter(function(s){return s.itemId!==delId;});
+          db.writeoffs = (db.writeoffs||[]).filter(function(w){return w.itemId!==delId;});
+          db.transfers = (db.transfers||[]).filter(function(t){return t.itemId!==delId;});
+          saveDB(); renderItemsView();
+        }
+      }
+    });
+
+    $('#branchesTableWrap').addEventListener('click', function(e){
+      var editId = e.target.getAttribute('data-edit-branch');
+      var delId = e.target.getAttribute('data-del-branch');
+      if(editId) openBranchModal(editId);
+      if(delId){
+        if(confirm('Удалить филиал и все его снятия/списания/перемещения? Позиции в номенклатуре останутся.')){
+          db.branches = db.branches.filter(function(b){return b.id!==delId;});
+          db.snapshots = db.snapshots.filter(function(s){return s.branchId!==delId;});
+          db.writeoffs = (db.writeoffs||[]).filter(function(w){return w.branchId!==delId;});
+          db.transfers = (db.transfers||[]).filter(function(t){return t.fromBranchId!==delId && t.toBranchId!==delId;});
+          saveDB(); renderBranchesView();
+        }
+      }
+    });
+
+    $('#snapshotHistoryWrap').addEventListener('click', function(e){
+      var delId = e.target.getAttribute('data-del-snapshot');
+      if(delId){
+        db.snapshots = db.snapshots.filter(function(s){return s.id!==delId;});
+        saveDB(); renderSnapshotHistory();
+      }
+    });
+
+    $('#stockBranchSelect').addEventListener('change', function(){
+      state.stockBranchId = this.value;
+      state.historyScope = this.value;
+      renderStockView();
+    });
+    $('#historyScopeSelect').addEventListener('change', function(){
+      state.historyScope = this.value;
+      renderSnapshotHistory();
+    });
+
+    $('#btnSaveSnapshot').addEventListener('click', function(){
+      var date = $('#snapshotDate').value || todayStr();
+      var branchId = $('#stockBranchSelect').value;
+      if(!branchId){ toast('Выберите филиал'); return; }
+      var rows = $$('.snapshot-row');
+      var saved = 0;
+      rows.forEach(function(row){
+        var itemId = row.getAttribute('data-item');
+        var stockVal = row.querySelector('.inStock').value;
+        var receivedVal = row.querySelector('.inReceived').value;
+        if(stockVal===''){ return; }
+        var existing = db.snapshots.find(function(s){ return s.itemId===itemId && s.branchId===branchId && s.date===date; });
+        if(existing){
+          existing.stock = Number(stockVal);
+          existing.received = Number(receivedVal)||0;
+        } else {
+          db.snapshots.push({id:uid(), itemId:itemId, branchId:branchId, date:date, stock:Number(stockVal), received:Number(receivedVal)||0});
+        }
+        saved++;
+      });
+      if(saved===0){ toast('Введите хотя бы один остаток'); return; }
+      saveDB();
+      toast('Сохранено: '+saved+' поз. · '+branchName(branchId));
+      renderStockView();
+    });
+
+    $('#chartItemSelect').addEventListener('change', renderChart);
+    $('#chartBranchSelect').addEventListener('change', renderChart);
+
+    $('#btnSaveWriteoff').addEventListener('click', function(){
+      var branchId = $('#woBranch').value, itemId = $('#woItem').value;
+      var qty = Number($('#woQty').value);
+      var date = $('#woDate').value || todayStr();
+      if(!branchId || !itemId){ toast('Выберите филиал и позицию'); return; }
+      if(!qty || qty<=0){ toast('Укажите количество больше нуля'); return; }
+      db.writeoffs.push({id:uid(), itemId:itemId, branchId:branchId, date:date, qty:qty, reason:$('#woReason').value, note:$('#woNote').value.trim()});
+      saveDB();
+      $('#woQty').value=''; $('#woNote').value='';
+      toast('Списано: '+fmt(qty)+' г');
+      renderMovementsLog();
+    });
+
+    $('#btnSaveTransfer').addEventListener('click', function(){
+      var fromId = $('#trFrom').value, toId = $('#trTo').value, itemId = $('#trItem').value;
+      var qty = Number($('#trQty').value);
+      var date = $('#trDate').value || todayStr();
+      if(!fromId || !toId || !itemId){ toast('Заполните филиалы и позицию'); return; }
+      if(fromId===toId){ toast('Выберите разные филиалы'); return; }
+      if(!qty || qty<=0){ toast('Укажите количество больше нуля'); return; }
+      db.transfers.push({id:uid(), itemId:itemId, date:date, qty:qty, fromBranchId:fromId, toBranchId:toId, note:$('#trNote').value.trim()});
+      saveDB();
+      $('#trQty').value=''; $('#trNote').value='';
+      toast('Перемещено: '+fmt(qty)+' г');
+      renderMovementsLog();
+    });
+
+    $('#movementsLogWrap').addEventListener('click', function(e){
+      var delWo = e.target.getAttribute('data-del-writeoff');
+      var delTr = e.target.getAttribute('data-del-transfer');
+      if(delWo){ db.writeoffs = db.writeoffs.filter(function(w){return w.id!==delWo;}); saveDB(); renderMovementsLog(); }
+      if(delTr){ db.transfers = db.transfers.filter(function(t){return t.id!==delTr;}); saveDB(); renderMovementsLog(); }
+    });
+
+    $('#btnRunPeriod').addEventListener('click', runPeriodReport);
+    $('#periodBranchSelect').addEventListener('change', runPeriodReport);
+
+    $('#btnExportCsv').addEventListener('click', function(){
+      var branchId = $('#dashBranchSelect').value || ALL;
+      var rows = [['Филиал','Бренд','Вкус','Остаток','Ед.','Дата остатка','Упаковка, г','Мин. остаток','Крит. остаток','К заказу, факт','К заказу, уп.','К заказу, уп.×вес','Статус']];
+      var branchesToExport = branchId===ALL ? db.branches : [db.branches.find(function(b){return b.id===branchId;})].filter(Boolean);
+      db.items.forEach(function(item){
+        branchesToExport.forEach(function(b){
+          var s = computeStats(item, b.id);
+          var packs = '', packWeight = '';
+          if(s.recommendedQty>0 && item.packSize){
+            packs = Math.ceil(s.recommendedQty/Number(item.packSize));
+            packWeight = fmt(packs*Number(item.packSize));
+          }
+          rows.push([b.name, item.brand, item.flavor, fmt(s.currentStock), item.unit, s.lastDate?fmtDate(s.lastDate):'', item.packSize?fmt(item.packSize):'', s.hasMin?fmt(s.minStock):'', s.hasCritical?fmt(s.criticalStock):'', s.recommendedQty>0?fmt(s.recommendedQty):'', packs, packWeight, STATUS_LABEL[s.status]]);
+        });
+      });
+      var csv = rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(';'); }).join('\n');
+      var blob = new Blob(["\uFEFF"+csv], {type:'text/csv;charset=utf-8;'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'zakupka_' + todayStr() + '.csv';
+      a.click();
+    });
+
+    $('#btnExportJson').addEventListener('click', function(){
+      var blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tobacco_dashboard_export.json';
+      a.click();
+    });
+
+    $('#importJsonInput').addEventListener('change', function(e){
+      var file = e.target.files[0];
+      if(!file) return;
+      var reader = new FileReader();
+      reader.onload = function(){
+        try{
+          var parsed = JSON.parse(reader.result);
+          if(!parsed.items || !parsed.snapshots) throw new Error('bad format');
+          if(!parsed.branches || !parsed.branches.length) parsed.branches = [{id:uid(), name:"Основной филиал", note:""}];
+          if(!parsed.writeoffs) parsed.writeoffs = [];
+          if(!parsed.transfers) parsed.transfers = [];
+          db = parsed; saveDB();
+          state = { dashBranchId: ALL, stockBranchId: null, historyScope: null, chartBranchId: ALL, periodBranchId: ALL };
+          toast('Данные импортированы');
+          switchView('dashboard');
+        }catch(err){ toast('Не удалось прочитать файл'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    $('#btnResetDemo').addEventListener('click', function(){
+      if(confirm('Заменить текущие данные демо-набором на 4 филиала?')){
+        db = demoData(); saveDB();
+        state = { dashBranchId: ALL, stockBranchId: null, historyScope: null, chartBranchId: ALL, periodBranchId: ALL };
+        switchView('dashboard');
+      }
+    });
+    $('#btnClearAll').addEventListener('click', function(){
+      if(confirm('Удалить вообще все данные без возможности восстановления?')){
+        db = {branches:[], items:[], snapshots:[], writeoffs:[], transfers:[]}; saveDB();
+        state = { dashBranchId: ALL, stockBranchId: null, historyScope: null, chartBranchId: ALL, periodBranchId: ALL };
+        switchView('dashboard');
+      }
+    });
+
+    switchView('dashboard');
+  });
+})();
+</script>
+</body>
+</html>
